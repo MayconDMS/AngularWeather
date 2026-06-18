@@ -1,0 +1,20 @@
+{
+  "name": "angular_weather",
+  "version": "1.0.0",
+  "description": "Aplicação de monitoramento climático utilizando uma API pública.",
+  "homepage": "https://github.com/MayconDMS/AngularWeather#readme",
+  "bugs": {
+    "url": "https://github.com/MayconDMS/AngularWeather/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MayconDMS/AngularWeather.git"
+  },
+  "license": "MIT",
+  "author": "Maycon Douglas",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  }
+}
