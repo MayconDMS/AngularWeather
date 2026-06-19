@@ -1,7 +1,8 @@
 {
-  "name": "angular_weather",
+  "name": "angular-weather-backend",
   "version": "1.0.0",
-  "description": "Aplicação de monitoramento climático utilizando uma API pública.",
+  "description": "API de monitoramento climatico para o Angular Weather.",
+  "private": true,
   "homepage": "https://github.com/MayconDMS/AngularWeather#readme",
   "bugs": {
     "url": "https://github.com/MayconDMS/AngularWeather/issues"
@@ -15,6 +16,7 @@
   "type": "module",
   "main": "src/server.js",
   "scripts": {
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
   }
 }

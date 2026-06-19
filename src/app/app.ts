@@ -6,7 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { AuthService } from './services/auth.service';
 import { NotificationService } from './services/notification.service';
 import { WeatherService } from './services/weather.service';
-import { CityWeather, HistoryItem, WeatherAlert } from './types';
+import { CityWeather, HistoryItem, RegisterForm, WeatherAlert } from './types';
 
 @Component({
   selector: 'app-root',
@@ -24,8 +24,16 @@ export class App implements OnInit {
   protected readonly isLoggedIn = computed(() => Boolean(this.user()));
 
   protected authMode: 'login' | 'register' = 'login';
-  protected authForm = { name: '', email: '', password: '' };
+  protected authForm: RegisterForm = {
+    name: '',
+    email: '',
+    password: '',
+    cep: '',
+    state: '',
+    neighborhood: ''
+  };
   protected city = '';
+  protected isUserMenuOpen = signal(false);
   protected currentWeather = signal<CityWeather | null>(null);
   protected favorites = signal<string[]>([]);
   protected history = signal<HistoryItem[]>([]);
@@ -54,7 +62,14 @@ export class App implements OnInit {
         await firstValueFrom(this.auth.login(this.authForm.email, this.authForm.password));
       }
 
-      this.authForm = { name: '', email: '', password: '' };
+      this.authForm = {
+        name: '',
+        email: '',
+        password: '',
+        cep: '',
+        state: '',
+        neighborhood: ''
+      };
       this.loadUserData();
       this.startAlertMonitor();
     } catch (error) {
@@ -71,6 +86,7 @@ export class App implements OnInit {
     this.history.set([]);
     this.alerts.set([]);
     this.appMessage.set('');
+    this.isUserMenuOpen.set(false);
     this.stopAlertMonitor();
   }
 
@@ -150,6 +166,10 @@ export class App implements OnInit {
   protected switchMode(mode: 'login' | 'register'): void {
     this.authMode = mode;
     this.authMessage.set('');
+  }
+
+  protected toggleUserMenu(): void {
+    this.isUserMenuOpen.update((isOpen) => !isOpen);
   }
 
   protected async enableNotifications(): Promise<void> {

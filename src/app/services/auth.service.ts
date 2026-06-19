@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, signal } from '@angular/core';
 import { tap } from 'rxjs';
-import { AuthResponse, AuthUser } from '../types';
+import { AuthResponse, AuthUser, RegisterForm } from '../types';
 
 const API_URL = 'http://localhost:3000/api';
 const TOKEN_KEY = 'angular_weather_token';
@@ -23,7 +23,7 @@ export class AuthService {
     );
   }
 
-  register(form: { name: string; email: string; password: string }) {
+  register(form: RegisterForm) {
     return this.http.post<AuthResponse>(`${API_URL}/auth/register`, form).pipe(
       tap((response) => this.setSession(response))
     );

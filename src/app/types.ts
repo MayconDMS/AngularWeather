@@ -2,11 +2,23 @@ export interface AuthUser {
   id: string;
   name: string;
   email: string;
+  cep?: string;
+  state?: string;
+  neighborhood?: string;
 }
 
 export interface AuthResponse {
   token: string;
   user: AuthUser;
+}
+
+export interface RegisterForm {
+  name: string;
+  email: string;
+  password: string;
+  cep: string;
+  state: string;
+  neighborhood: string;
 }
 
 export interface CityWeather {

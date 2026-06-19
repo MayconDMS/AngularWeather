@@ -38,11 +38,30 @@
             name="password"
             type="password"
             [(ngModel)]="authForm.password"
-            autocomplete="current-password"
+            [autocomplete]="authMode === 'login' ? 'current-password' : 'new-password'"
             minlength="6"
             required
           />
         </label>
+
+        @if (authMode === 'register') {
+          <div class="address-grid">
+            <label>
+              CEP
+              <input name="cep" [(ngModel)]="authForm.cep" inputmode="numeric" autocomplete="postal-code" required />
+            </label>
+
+            <label>
+              Estado
+              <input name="state" [(ngModel)]="authForm.state" autocomplete="address-level1" required />
+            </label>
+          </div>
+
+          <label>
+            Bairro
+            <input name="neighborhood" [(ngModel)]="authForm.neighborhood" autocomplete="address-level3" required />
+          </label>
+        }
 
         @if (authMessage()) {
           <p class="message error">{{ authMessage() }}</p>
@@ -71,7 +90,45 @@
           >
             {{ notificationPermission() === 'granted' ? 'Notificacoes ativas' : 'Ativar alertas' }}
           </button>
-          <button class="ghost-button" type="button" (click)="logout()">Sair</button>
+          <div class="user-menu">
+            <button
+              class="avatar-button"
+              type="button"
+              aria-label="Abrir menu do usuario"
+              [attr.aria-expanded]="isUserMenuOpen()"
+              (click)="toggleUserMenu()"
+            >
+              <img
+                src="https://api.dicebear.com/9.x/thumbs/svg?seed=AngularWeather&backgroundColor=eaf7ff,66d9ff"
+                alt=""
+              />
+            </button>
+
+            @if (isUserMenuOpen()) {
+              <div class="user-dropdown">
+                <section>
+                  <strong>{{ user()?.name }}</strong>
+                  <span>{{ user()?.email }}</span>
+                </section>
+
+                <section>
+                  <span class="menu-title">Cidades favoritadas</span>
+                  @if (favorites().length) {
+                    @for (favorite of favorites(); track favorite) {
+                      <button type="button" (click)="searchCity(favorite)">{{ favorite }}</button>
+                    }
+                  } @else {
+                    <small>Nenhuma favorita ainda</small>
+                  }
+                </section>
+
+                <button type="button">Perfil</button>
+                <button type="button">Configuracoes</button>
+                <button type="button">Ajuda</button>
+                <button type="button" (click)="logout()">Sair</button>
+              </div>
+            }
+          </div>
         </div>
       </header>
 

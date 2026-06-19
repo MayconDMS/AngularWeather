@@ -1,11 +1,19 @@
 :host {
+  --blue-strong: #0077ff;
+  --blue-main: #009dff;
+  --blue-bright: #00bfff;
+  --blue-soft: #66d9ff;
+  --blue-mist: #eaf7ff;
+  --ink: #142033;
+  --muted: #5a6d7f;
+
   display: block;
   min-height: 100dvh;
-  color: #172026;
+  color: var(--ink);
   font-family: Inter, "Segoe UI", Arial, sans-serif;
   background:
-    linear-gradient(135deg, rgba(34, 118, 141, 0.14), rgba(238, 177, 95, 0.16)),
-    #f6f8f5;
+    linear-gradient(135deg, rgba(0, 119, 255, 0.12), rgba(102, 217, 255, 0.24)),
+    var(--blue-mist);
 }
 
 button,
@@ -25,7 +33,7 @@ input {
 
 .hero-panel {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 390px;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 430px);
   gap: 32px;
   align-items: center;
   min-height: 42dvh;
@@ -42,7 +50,7 @@ input {
 .brand-block p,
 .muted,
 .empty-state p {
-  color: #607078;
+  color: var(--muted);
 }
 
 .brand-block p {
@@ -52,7 +60,7 @@ input {
 }
 
 .eyebrow {
-  color: #27768d;
+  color: var(--blue-strong);
   font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0;
@@ -63,16 +71,18 @@ input {
 .weather-card,
 .side-panel,
 .search-box {
-  border: 1px solid rgba(39, 118, 141, 0.18);
+  border: 1px solid rgba(0, 119, 255, 0.18);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.86);
-  box-shadow: 0 24px 70px rgba(23, 32, 38, 0.08);
+  box-shadow: 0 24px 70px rgba(0, 119, 255, 0.1);
 }
 
 .auth-card {
   display: grid;
   gap: 18px;
-  padding: 24px;
+  justify-self: center;
+  width: min(100%, 390px);
+  padding: 28px;
 }
 
 .mode-switch {
@@ -81,7 +91,7 @@ input {
   gap: 6px;
   padding: 4px;
   border-radius: 8px;
-  background: #e9f0ed;
+  background: var(--blue-mist);
 }
 
 .mode-switch button,
@@ -95,36 +105,43 @@ input {
 .mode-switch button {
   min-height: 38px;
   border-radius: 6px;
-  color: #607078;
+  color: var(--muted);
   font-weight: 700;
 }
 
 .mode-switch .active {
-  color: #172026;
+  color: var(--ink);
   background: #ffffff;
+  box-shadow: 0 8px 20px rgba(0, 157, 255, 0.14);
 }
 
 label {
   display: grid;
   gap: 8px;
-  color: #314149;
+  color: #24394f;
   font-weight: 700;
+}
+
+.address-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
 }
 
 input {
   width: 100%;
   min-height: 46px;
   box-sizing: border-box;
-  border: 1px solid #c7d6d3;
+  border: 1px solid rgba(0, 119, 255, 0.24);
   border-radius: 7px;
   padding: 0 14px;
   background: #ffffff;
-  color: #172026;
+  color: var(--ink);
 }
 
 input:focus {
-  outline: 3px solid rgba(39, 118, 141, 0.18);
-  border-color: #27768d;
+  outline: 3px solid rgba(0, 191, 255, 0.24);
+  border-color: var(--blue-strong);
 }
 
 .primary-button,
@@ -139,12 +156,12 @@ input:focus {
 
 .primary-button {
   color: #ffffff;
-  background: #27768d;
+  background: linear-gradient(135deg, var(--blue-strong), var(--blue-main));
 }
 
 .secondary-button {
-  color: #1c5a6c;
-  background: #dcefeb;
+  color: #005fcb;
+  background: var(--blue-mist);
 }
 
 button:disabled {
@@ -154,7 +171,7 @@ button:disabled {
 
 .message {
   margin: 0;
-  color: #1c5a6c;
+  color: #005fcb;
   font-weight: 700;
 }
 
@@ -186,8 +203,83 @@ button:disabled {
 }
 
 .ghost-button {
-  color: #27768d;
+  color: var(--blue-strong);
   font-weight: 800;
+}
+
+.user-menu {
+  position: relative;
+}
+
+.avatar-button {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 2px solid rgba(0, 119, 255, 0.18);
+  border-radius: 999px;
+  padding: 0;
+  background: #ffffff;
+  box-shadow: 0 12px 26px rgba(0, 119, 255, 0.14);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.avatar-button img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.user-dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 5;
+  display: grid;
+  gap: 8px;
+  width: min(280px, calc(100vw - 32px));
+  border: 1px solid rgba(0, 119, 255, 0.16);
+  border-radius: 8px;
+  padding: 14px;
+  background: #ffffff;
+  box-shadow: 0 24px 60px rgba(0, 119, 255, 0.18);
+}
+
+.user-dropdown section {
+  display: grid;
+  gap: 5px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--blue-mist);
+}
+
+.user-dropdown span,
+.user-dropdown small {
+  color: var(--muted);
+}
+
+.menu-title {
+  color: var(--blue-strong);
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.user-dropdown button {
+  min-height: 36px;
+  border: 0;
+  border-radius: 7px;
+  padding: 0 10px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font-weight: 700;
+  text-align: left;
+}
+
+.user-dropdown button:hover {
+  color: #005fcb;
+  background: var(--blue-mist);
 }
 
 .search-box {
@@ -249,8 +341,8 @@ dd {
   min-width: 30px;
   height: 30px;
   border-radius: 999px;
-  color: #27768d;
-  background: #dcefeb;
+  color: #005fcb;
+  background: var(--blue-mist);
   font-weight: 800;
 }
 
@@ -268,7 +360,7 @@ dd {
 .history-list button {
   border: 0;
   background: transparent;
-  color: #172026;
+  color: var(--ink);
   cursor: pointer;
   text-align: left;
 }
@@ -288,11 +380,11 @@ dd {
   gap: 4px;
   width: 100%;
   padding: 10px 0;
-  border-bottom: 1px solid #e4ece9;
+  border-bottom: 1px solid var(--blue-mist);
 }
 
 .history-list span {
-  color: #607078;
+  color: var(--muted);
   font-size: 0.9rem;
 }
 
@@ -311,7 +403,7 @@ dd {
 }
 
 .alert-list strong {
-  color: #172026;
+  color: var(--ink);
 }
 
 .alert-list span {
@@ -344,10 +436,10 @@ dd {
   display: grid;
   gap: 5px;
   min-height: 108px;
-  border: 1px solid #d9e5e2;
+  border: 1px solid rgba(0, 119, 255, 0.16);
   border-radius: 8px;
   padding: 12px;
-  background: #fbfdfc;
+  background: #ffffff;
 }
 
 .hourly-strip strong,
@@ -357,13 +449,13 @@ dd {
 
 .hourly-strip span,
 .daily-grid span {
-  color: #27768d;
+  color: var(--blue-strong);
   font-weight: 800;
 }
 
 .hourly-strip small,
 .daily-grid small {
-  color: #607078;
+  color: var(--muted);
 }
 
 .daily-grid {
@@ -380,6 +472,10 @@ dd {
 
   .hero-panel {
     padding-top: 28px;
+  }
+
+  .auth-card {
+    justify-self: stretch;
   }
 }
 
@@ -398,5 +494,14 @@ dd {
 
   .weather-card strong {
     font-size: 3.7rem;
+  }
+
+  .address-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .user-dropdown {
+    left: 0;
+    right: auto;
   }
 }

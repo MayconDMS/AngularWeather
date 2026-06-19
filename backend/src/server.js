@@ -5,10 +5,37 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+loadEnvFile(join(__dirname, '..', '.env'));
+
 const dataDir = join(__dirname, '..', 'data');
 const dbPath = join(dataDir, 'db.json');
 const port = Number(process.env.PORT || 3000);
 const jwtSecret = process.env.JWT_SECRET || 'dev-secret-change-me';
+const openMeteoForecastBaseUrl = 'https://api.open-meteo.com';
+const openMeteoGeocodingBaseUrl = 'https://geocoding-api.open-meteo.com';
+
+class ApiError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function loadEnvFile(path) {
+  if (!existsSync(path)) {
+    return;
+  }
+
+  const lines = readFileSync(path, 'utf8').split(/\r?\n/);
+  for (const line of lines) {
+    const match = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+    if (!match || process.env[match[1]]) {
+      continue;
+    }
+
+    process.env[match[1]] = match[2].replace(/^["']|["']$/g, '');
+  }
+}
 
 function ensureDb() {
   if (!existsSync(dataDir)) {
@@ -114,73 +141,134 @@ function normalizeCity(city) {
   return String(city || '').trim().replace(/\s+/g, ' ');
 }
 
-function weatherFor(city) {
-  const seed = [...city.toLowerCase()].reduce((sum, char) => sum + char.charCodeAt(0), 0);
-  const conditions = ['Ensolarado', 'Parcialmente nublado', 'Nublado', 'Chuva leve', 'Vento fresco'];
-  const temperature = 16 + (seed % 18);
+async function openMeteoGet(baseUrl, pathname, params) {
+  const url = new URL(pathname, baseUrl);
+  for (const [key, value] of Object.entries(params)) {
+    url.searchParams.set(key, String(value));
+  }
 
-  return {
-    city,
-    condition: conditions[seed % conditions.length],
-    temperature,
-    feelsLike: temperature + ((seed % 5) - 2),
-    humidity: 45 + (seed % 45),
-    wind: 6 + (seed % 24),
-    hourly: hourlyForecastFor(city, seed, conditions),
-    daily: dailyForecastFor(city, seed, conditions)
-  };
+  const response = await fetch(url);
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    const message = data.reason || data.message || 'Nao foi possivel consultar a Open-Meteo.';
+    throw new ApiError(502, `Open-Meteo respondeu com erro: ${message}`);
+  }
+
+  return data;
 }
 
-function hourlyForecastFor(city, seed, conditions) {
-  const now = new Date();
-
-  return Array.from({ length: 24 }, (_, index) => {
-    const time = new Date(now);
-    time.setHours(now.getHours() + index + 1, 0, 0, 0);
-
-    const wave = Math.round(Math.sin((index / 24) * Math.PI * 2) * 4);
-    const hourlySeed = seed + index + city.length;
-
-    return {
-      time: time.toISOString(),
-      temperature: 16 + (seed % 15) + wave,
-      condition: conditions[hourlySeed % conditions.length],
-      rainChance: (hourlySeed * 13) % 95
-    };
+async function coordinatesForCity(city) {
+  const data = await openMeteoGet(openMeteoGeocodingBaseUrl, '/v1/search', {
+    name: city,
+    count: 1,
+    language: 'pt',
+    format: 'json'
   });
+
+  if (!Array.isArray(data.results) || !data.results.length) {
+    throw new ApiError(404, 'Cidade nao encontrada na Open-Meteo.');
+  }
+
+  return data.results[0];
 }
 
-function dailyForecastFor(city, seed, conditions) {
-  const today = new Date();
-
-  return Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(today);
-    date.setDate(today.getDate() + index + 1);
-    date.setHours(12, 0, 0, 0);
-
-    const daySeed = seed + index * 17 + city.length;
-    const min = 12 + (daySeed % 11);
-    const max = min + 5 + (daySeed % 8);
-
-    return {
-      date: date.toISOString(),
-      min,
-      max,
-      condition: conditions[daySeed % conditions.length],
-      rainChance: (daySeed * 9) % 90
-    };
-  });
-}
-
-function cityFromLocation(latitude, longitude) {
+async function cityForCoordinates(latitude, longitude) {
   const lat = Number(latitude);
   const lon = Number(longitude);
 
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-    return '';
+    throw new ApiError(400, 'Coordenadas invalidas para localizacao.');
   }
 
-  return `Minha localizacao (${lat.toFixed(2)}, ${lon.toFixed(2)})`;
+  return { latitude: lat, longitude: lon, name: 'Localizacao atual' };
+}
+
+async function weatherForCity(city) {
+  const location = await coordinatesForCity(city);
+  return weatherForCoordinates(location);
+}
+
+async function weatherForCoordinates(location) {
+  const lat = Number(location.latitude);
+  const lon = Number(location.longitude);
+
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+    throw new ApiError(400, 'Coordenadas invalidas para localizacao.');
+  }
+
+  const forecast = await openMeteoGet(openMeteoForecastBaseUrl, '/v1/forecast', {
+    latitude: lat,
+    longitude: lon,
+    current: 'temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m',
+    hourly: 'temperature_2m',
+    daily: 'temperature_2m_max,temperature_2m_min',
+    timezone: 'auto'
+  });
+
+  return mapOpenMeteoResponse(forecast, location);
+}
+
+function mapOpenMeteoResponse(forecast, location) {
+  const city = formatCityName(location);
+  const current = forecast.current || {};
+
+  return {
+    city,
+    condition: 'Temperatura horaria',
+    temperature: rounded(current.temperature_2m),
+    feelsLike: rounded(current.apparent_temperature),
+    humidity: rounded(current.relative_humidity_2m),
+    wind: rounded(current.wind_speed_10m),
+    hourly: mapHourlyForecast(forecast.hourly || {}),
+    daily: mapDailyForecast(forecast.daily || {})
+  };
+}
+
+function mapHourlyForecast(hourly) {
+  const times = hourly.time || [];
+  const temperatures = hourly.temperature_2m || [];
+
+  return times.slice(0, 24).map((time, index) => ({
+    time: dateFromOpenMeteo(time),
+    temperature: rounded(temperatures[index]),
+    condition: 'Temperatura',
+    rainChance: 0
+  }));
+}
+
+function mapDailyForecast(daily) {
+  const dates = daily.time || [];
+  const mins = daily.temperature_2m_min || [];
+  const maxes = daily.temperature_2m_max || [];
+
+  return dates.slice(0, 7).map((date, index) => ({
+    date: dateFromOpenMeteo(date),
+    min: rounded(mins[index]),
+    max: rounded(maxes[index]),
+    condition: 'Temperatura',
+    rainChance: 0
+  }));
+}
+
+function formatCityName(location) {
+  const name = location.name || 'Localizacao atual';
+  const region = location.admin1 || location.country_code || location.country;
+  return region ? `${name}, ${region}` : name;
+}
+
+function formatCondition(condition) {
+  return String(condition)
+    .trim()
+    .replace(/^\p{Ll}/u, (letter) => letter.toLocaleUpperCase('pt-BR'));
+}
+
+function dateFromOpenMeteo(value) {
+  return new Date(String(value).replace(' ', 'T')).toISOString();
+}
+
+function rounded(value) {
+  return Math.round(Number(value) || 0);
 }
 
 function alertsFor(city) {
@@ -228,7 +316,14 @@ function alertsFor(city) {
 }
 
 function publicUser(user) {
-  return { id: user.id, name: user.name, email: user.email };
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    cep: user.cep,
+    state: user.state,
+    neighborhood: user.neighborhood
+  };
 }
 
 const server = createServer(async (req, res) => {
@@ -241,12 +336,15 @@ const server = createServer(async (req, res) => {
 
   try {
     if (req.method === 'POST' && url.pathname === '/api/auth/register') {
-      const { name, email, password } = await parseBody(req);
+      const { name, email, password, cep, state, neighborhood } = await parseBody(req);
       const cleanName = String(name || '').trim();
       const cleanEmail = String(email || '').trim().toLowerCase();
+      const cleanCep = String(cep || '').trim();
+      const cleanState = String(state || '').trim();
+      const cleanNeighborhood = String(neighborhood || '').trim();
 
-      if (!cleanName || !cleanEmail || String(password || '').length < 6) {
-        send(res, 400, { message: 'Informe nome, e-mail e senha com pelo menos 6 caracteres.' });
+      if (!cleanName || !cleanEmail || String(password || '').length < 6 || !cleanCep || !cleanState || !cleanNeighborhood) {
+        send(res, 400, { message: 'Informe nome, e-mail, senha com pelo menos 6 caracteres, CEP, estado e bairro.' });
         return;
       }
 
@@ -260,6 +358,9 @@ const server = createServer(async (req, res) => {
         id: randomUUID(),
         name: cleanName,
         email: cleanEmail,
+        cep: cleanCep,
+        state: cleanState,
+        neighborhood: cleanNeighborhood,
         passwordHash: hashPassword(password)
       };
 
@@ -296,7 +397,7 @@ const server = createServer(async (req, res) => {
         return;
       }
 
-      const result = weatherFor(cleanCity);
+      const result = await weatherForCity(cleanCity);
       const entry = { id: randomUUID(), ...result, searchedAt: new Date().toISOString() };
       const userHistory = session.db.history[session.user.id] || [];
       session.db.history[session.user.id] = [entry, ...userHistory].slice(0, 12);
@@ -310,13 +411,8 @@ const server = createServer(async (req, res) => {
       if (!session) return;
 
       const { latitude, longitude } = await parseBody(req);
-      const city = cityFromLocation(latitude, longitude);
-      if (!city) {
-        send(res, 400, { message: 'Coordenadas invalidas para localizacao.' });
-        return;
-      }
-
-      const result = weatherFor(city);
+      const location = await cityForCoordinates(latitude, longitude);
+      const result = await weatherForCoordinates(location);
       const entry = { id: randomUUID(), ...result, searchedAt: new Date().toISOString() };
       const userHistory = session.db.history[session.user.id] || [];
       session.db.history[session.user.id] = [entry, ...userHistory].slice(0, 12);
@@ -389,7 +485,9 @@ const server = createServer(async (req, res) => {
 
     send(res, 404, { message: 'Rota nao encontrada.' });
   } catch (error) {
-    send(res, 500, { message: 'Erro interno da API.', detail: error.message });
+    const status = error instanceof ApiError ? error.status : 500;
+    const message = error instanceof Error ? error.message : 'Erro interno da API.';
+    send(res, status, { message });
   }
 });
 
