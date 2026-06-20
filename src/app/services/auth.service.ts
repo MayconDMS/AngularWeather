@@ -35,6 +35,20 @@ export class AuthService {
     this.user.set(null);
   }
 
+  updateProfile(profile: { name: string; email: string; cep: string; state: string; neighborhood: string }) {
+    return this.http.post<{ user: AuthUser }>(`${API_URL}/auth/profile`, profile).pipe(
+      tap((response) => {
+        const storedUser = localStorage.getItem(USER_KEY);
+        if (storedUser) {
+          const u = JSON.parse(storedUser);
+          const updated = { ...u, ...response.user };
+          localStorage.setItem(USER_KEY, JSON.stringify(updated));
+          this.user.set(updated);
+        }
+      })
+    );
+  }
+
   private setSession(response: AuthResponse): void {
     localStorage.setItem(TOKEN_KEY, response.token);
     localStorage.setItem(USER_KEY, JSON.stringify(response.user));

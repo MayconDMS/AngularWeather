@@ -1,15 +1,15 @@
 <main class="app-shell">
-  <section class="hero-panel">
-    <div class="brand-block">
-      <span class="eyebrow">Angular Weather</span>
-      <h1>Clima, favoritos e historico em uma conta simples.</h1>
-      <p>
-        Entre para pesquisar cidades, salvar seus lugares favoritos e retomar consultas
-        recentes quando voltar ao app.
-      </p>
-    </div>
+  @if (!isLoggedIn()) {
+    <section class="hero-panel">
+      <div class="brand-block">
+        <span class="eyebrow">Angular Weather</span>
+        <h1>Clima, favoritos e historico em uma conta simples.</h1>
+        <p>
+          Entre para pesquisar cidades, salvar seus lugares favoritos e retomar consultas
+          recentes quando voltar ao app.
+        </p>
+      </div>
 
-    @if (!isLoggedIn()) {
       <form class="auth-card" (ngSubmit)="submitAuth()">
         <div class="mode-switch" aria-label="Escolha entre login e cadastro">
           <button type="button" [class.active]="authMode === 'login'" (click)="switchMode('login')">
@@ -39,7 +39,7 @@
             type="password"
             [(ngModel)]="authForm.password"
             [autocomplete]="authMode === 'login' ? 'current-password' : 'new-password'"
-            minlength="6"
+            minlength="8"
             required
           />
         </label>
@@ -48,7 +48,7 @@
           <div class="address-grid">
             <label>
               CEP
-              <input name="cep" [(ngModel)]="authForm.cep" inputmode="numeric" autocomplete="postal-code" required />
+              <input name="cep" [(ngModel)]="authForm.cep" (ngModelChange)="onCepChange($event)" inputmode="numeric" autocomplete="postal-code" required />
             </label>
 
             <label>
@@ -71,8 +71,8 @@
           {{ authMode === 'login' ? 'Entrar' : 'Criar conta' }}
         </button>
       </form>
-    }
-  </section>
+    </section>
+  }
 
   @if (isLoggedIn()) {
     <section class="workspace">
@@ -82,14 +82,6 @@
           <h2>{{ user()?.name }}</h2>
         </div>
         <div class="topbar-actions">
-          <button
-            class="secondary-button"
-            type="button"
-            [disabled]="notificationPermission() === 'granted'"
-            (click)="enableNotifications()"
-          >
-            {{ notificationPermission() === 'granted' ? 'Notificacoes ativas' : 'Ativar alertas' }}
-          </button>
           <div class="user-menu">
             <button
               class="avatar-button"
@@ -122,9 +114,9 @@
                   }
                 </section>
 
-                <button type="button">Perfil</button>
-                <button type="button">Configuracoes</button>
-                <button type="button">Ajuda</button>
+                <button type="button" (click)="showProfile()">Perfil</button>
+                <button type="button" (click)="showSettings()">Configurações</button>
+                <button type="button" (click)="showHelp()">Ajuda</button>
                 <button type="button" (click)="logout()">Sair</button>
               </div>
             }
@@ -283,5 +275,192 @@
     </section>
   }
 </main>
+
+@if (isProfileModalOpen()) {
+  <div class="modal-backdrop" (click)="closeProfile()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>Perfil do Usuário</h3>
+        <button class="close-modal-button" type="button" (click)="closeProfile()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="profile-avatar-section">
+          <img
+            src="https://api.dicebear.com/9.x/thumbs/svg?seed=AngularWeather&backgroundColor=eaf7ff,66d9ff"
+            alt="Avatar"
+            class="profile-modal-avatar"
+          />
+          <h4>{{ user()?.name }}</h4>
+          <span>{{ user()?.email }}</span>
+        </div>
+        <div class="profile-details-grid">
+          @if (user()?.cep) {
+            <div class="detail-item">
+              <span class="detail-label">CEP</span>
+              <span class="detail-val">{{ user()?.cep }}</span>
+            </div>
+          }
+          @if (user()?.state) {
+            <div class="detail-item">
+              <span class="detail-label">Estado</span>
+              <span class="detail-val">{{ user()?.state }}</span>
+            </div>
+          }
+          @if (user()?.neighborhood) {
+            <div class="detail-item">
+              <span class="detail-label">Bairro</span>
+              <span class="detail-val">{{ user()?.neighborhood }}</span>
+            </div>
+          }
+          <div class="detail-item action-row">
+            <span class="detail-label">Notificações por Alerta</span>
+            <button
+              class="toggle-action-button"
+              [class.active]="isNotificationEnabled()"
+              type="button"
+              (click)="toggleNotifications()"
+            >
+              {{ isNotificationEnabled() ? 'Ativas' : 'Inativas' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+@if (isSettingsModalOpen()) {
+  <div class="modal-backdrop" (click)="closeSettings()">
+    <div class="modal-card settings-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>Configurações</h3>
+        <button class="close-modal-button" type="button" (click)="closeSettings()">&times;</button>
+      </div>
+      <div class="modal-tabs">
+        <button
+          type="button"
+          [class.active]="settingsTab === 'preferences'"
+          (click)="settingsTab = 'preferences'"
+        >
+          Preferências
+        </button>
+        <button
+          type="button"
+          [class.active]="settingsTab === 'profile'"
+          (click)="settingsTab = 'profile'"
+        >
+          Editar Perfil
+        </button>
+      </div>
+      <div class="modal-body settings-body">
+        @if (settingsTab === 'preferences') {
+          <div class="settings-group">
+            <div class="settings-row">
+              <div>
+                <h4>Tema Visual</h4>
+                <p>Personalize as cores da sua plataforma.</p>
+              </div>
+              <button
+                class="theme-toggle-button"
+                type="button"
+                (click)="toggleTheme()"
+              >
+                {{ theme() === 'dark' ? 'Tema Claro ☀️' : 'Tema Escuro 🌙' }}
+              </button>
+            </div>
+            
+            <div class="settings-row">
+              <div>
+                <h4>Notificações de Alerta</h4>
+                <p>Receba alertas em tempo real sobre mudanças drásticas.</p>
+              </div>
+              <button
+                class="toggle-action-button"
+                [class.active]="isNotificationEnabled()"
+                type="button"
+                (click)="toggleNotifications()"
+              >
+                {{ isNotificationEnabled() ? 'Ativadas' : 'Desativadas' }}
+              </button>
+            </div>
+          </div>
+        }
+
+        @if (settingsTab === 'profile') {
+          <form class="settings-form" (ngSubmit)="saveSettings()">
+            <label>
+              Nome
+              <input name="name" [(ngModel)]="settingsForm().name" required />
+            </label>
+            <label>
+              E-mail
+              <input name="email" type="email" [(ngModel)]="settingsForm().email" required />
+            </label>
+            <div class="address-grid">
+              <label>
+                CEP
+                <input name="cep" [(ngModel)]="settingsForm().cep" (ngModelChange)="onSettingsCepChange($event)" inputmode="numeric" required />
+              </label>
+              <label>
+                Estado
+                <input name="state" [(ngModel)]="settingsForm().state" required />
+              </label>
+            </div>
+            <label>
+              Bairro
+              <input name="neighborhood" [(ngModel)]="settingsForm().neighborhood" required />
+            </label>
+
+            @if (settingsMessage()) {
+              <p class="message" [class.error]="settingsError()">{{ settingsMessage() }}</p>
+            }
+
+            <button class="primary-button" type="submit" [disabled]="isLoading()">
+              Salvar Alterações
+            </button>
+          </form>
+        }
+      </div>
+    </div>
+  </div>
+}
+
+@if (isHelpModalOpen()) {
+  <div class="modal-backdrop" (click)="closeHelp()">
+    <div class="modal-card help-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>Ajuda & Suporte</h3>
+        <button class="close-modal-button" type="button" (click)="closeHelp()">&times;</button>
+      </div>
+      <div class="modal-body help-body">
+        <section class="help-section">
+          <h4>📍 Como funciona a previsão offline?</h4>
+          <p>
+            Nosso aplicativo conta com sincronização inteligente. Toda vez que você consulta um clima com sucesso, a plataforma salva esses dados no cache local (`LocalStorage`). Caso sua conexão falhe, você poderá buscar as mesmas cidades e ler as previsões recentes diretamente do cache.
+          </p>
+        </section>
+
+        <section class="help-section">
+          <h4>🔔 Como gerenciar alertas e notificações?</h4>
+          <p>
+            Ao clicar em "Perfil" ou ir em "Configurações", você pode ligar e desligar os alertas climáticos. O navegador solicitará permissão nas primeiras execuções. A plataforma monitora automaticamente as cidades em seus favoritos e buscas recentes para emitir avisos de temporais, frio extremo ou ondas de calor.
+          </p>
+        </section>
+
+        <section class="help-section">
+          <h4>🌤️ Como usar o GPS?</h4>
+          <p>
+            Ao clicar em "Usar GPS" na caixa de pesquisa, o aplicativo solicitará permissão de geolocalização ao navegador. As coordenadas geográficas serão consultadas em tempo real na base de dados climáticos para exibir as condições exatas de onde você se encontra.
+          </p>
+        </section>
+
+        <div class="help-footer">
+          <p>Dúvidas adicionais? Contate nosso time acadêmico de desenvolvimento.</p>
+          <small>Angular Weather v1.2.0 • Projeto Integrador</small>
+        </div>
+      </div>
+    </div>
+  </div>
+}
 
 <router-outlet />

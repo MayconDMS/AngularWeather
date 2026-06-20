@@ -200,13 +200,47 @@ async function weatherForCoordinates(location) {
   const forecast = await openMeteoGet(openMeteoForecastBaseUrl, '/v1/forecast', {
     latitude: lat,
     longitude: lon,
-    current: 'temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m',
-    hourly: 'temperature_2m',
-    daily: 'temperature_2m_max,temperature_2m_min',
+    current: 'temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m,weather_code',
+    hourly: 'temperature_2m,weather_code,precipitation_probability',
+    daily: 'temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max',
     timezone: 'auto'
   });
 
   return mapOpenMeteoResponse(forecast, location);
+}
+
+function mapWmoCodeToCondition(code) {
+  const mapping = {
+    0: 'Céu limpo',
+    1: 'Principalmente limpo',
+    2: 'Parcialmente nublado',
+    3: 'Encoberto',
+    45: 'Nevoeiro',
+    48: 'Nevoeiro com geada',
+    51: 'Chuvisco leve',
+    53: 'Chuvisco moderado',
+    55: 'Chuvisco denso',
+    56: 'Chuvisco congelante leve',
+    57: 'Chuvisco congelante denso',
+    61: 'Chuva leve',
+    63: 'Chuva moderada',
+    65: 'Chuva forte',
+    66: 'Chuva congelante leve',
+    67: 'Chuva congelante forte',
+    71: 'Neve leve',
+    73: 'Neve moderada',
+    75: 'Neve forte',
+    77: 'Granizo',
+    80: 'Pancadas de chuva leves',
+    81: 'Pancadas de chuva moderadas',
+    82: 'Pancadas de chuva violentas',
+    85: 'Pancadas de neve leves',
+    86: 'Pancadas de neve fortes',
+    95: 'Trovoada',
+    96: 'Trovoada com granizo leve',
+    99: 'Trovoada com granizo forte'
+  };
+  return mapping[code] || 'Temperatura';
 }
 
 function mapOpenMeteoResponse(forecast, location) {
@@ -215,7 +249,7 @@ function mapOpenMeteoResponse(forecast, location) {
 
   return {
     city,
-    condition: 'Temperatura horaria',
+    condition: mapWmoCodeToCondition(current.weather_code),
     temperature: rounded(current.temperature_2m),
     feelsLike: rounded(current.apparent_temperature),
     humidity: rounded(current.relative_humidity_2m),
@@ -228,12 +262,14 @@ function mapOpenMeteoResponse(forecast, location) {
 function mapHourlyForecast(hourly) {
   const times = hourly.time || [];
   const temperatures = hourly.temperature_2m || [];
+  const weatherCodes = hourly.weather_code || [];
+  const rainChances = hourly.precipitation_probability || [];
 
   return times.slice(0, 24).map((time, index) => ({
     time: dateFromOpenMeteo(time),
     temperature: rounded(temperatures[index]),
-    condition: 'Temperatura',
-    rainChance: 0
+    condition: mapWmoCodeToCondition(weatherCodes[index]),
+    rainChance: rounded(rainChances[index])
   }));
 }
 
@@ -241,13 +277,15 @@ function mapDailyForecast(daily) {
   const dates = daily.time || [];
   const mins = daily.temperature_2m_min || [];
   const maxes = daily.temperature_2m_max || [];
+  const weatherCodes = daily.weather_code || [];
+  const rainChances = daily.precipitation_probability_max || [];
 
   return dates.slice(0, 7).map((date, index) => ({
     date: dateFromOpenMeteo(date),
     min: rounded(mins[index]),
     max: rounded(maxes[index]),
-    condition: 'Temperatura',
-    rainChance: 0
+    condition: mapWmoCodeToCondition(weatherCodes[index]),
+    rainChance: rounded(rainChances[index])
   }));
 }
 
@@ -343,8 +381,24 @@ const server = createServer(async (req, res) => {
       const cleanState = String(state || '').trim();
       const cleanNeighborhood = String(neighborhood || '').trim();
 
-      if (!cleanName || !cleanEmail || String(password || '').length < 6 || !cleanCep || !cleanState || !cleanNeighborhood) {
-        send(res, 400, { message: 'Informe nome, e-mail, senha com pelo menos 6 caracteres, CEP, estado e bairro.' });
+      if (!cleanName) {
+        send(res, 400, { message: 'O nome é obrigatório.' });
+        return;
+      }
+
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!cleanEmail || !emailRegex.test(cleanEmail)) {
+        send(res, 400, { message: 'Por favor, insira um e-mail válido.' });
+        return;
+      }
+
+      if (String(password || '').length < 8) {
+        send(res, 400, { message: 'A senha deve conter no mínimo 8 dígitos.' });
+        return;
+      }
+
+      if (!cleanCep || !cleanState || !cleanNeighborhood) {
+        send(res, 400, { message: 'CEP, estado e bairro são obrigatórios.' });
         return;
       }
 
@@ -370,6 +424,57 @@ const server = createServer(async (req, res) => {
       writeDb(db);
       send(res, 201, { token: signToken(user), user: publicUser(user) });
       return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/auth/profile') {
+      const session = requireUser(req, res);
+      if (!session) return;
+
+      const { name, email, cep, state, neighborhood } = await parseBody(req);
+      const cleanName = String(name || '').trim();
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      const cleanCep = String(cep || '').trim();
+      const cleanState = String(state || '').trim();
+      const cleanNeighborhood = String(neighborhood || '').trim();
+
+      if (!cleanName) {
+        send(res, 400, { message: 'O nome é obrigatório.' });
+        return;
+      }
+
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!cleanEmail || !emailRegex.test(cleanEmail)) {
+        send(res, 400, { message: 'Por favor, insira um e-mail válido.' });
+        return;
+      }
+
+      if (cleanEmail !== session.user.email) {
+        if (session.db.users.some((u) => u.email === cleanEmail)) {
+          send(res, 409, { message: 'Este e-mail ja esta em uso por outro usuario.' });
+          return;
+        }
+      }
+
+      if (!cleanCep || !cleanState || !cleanNeighborhood) {
+        send(res, 400, { message: 'CEP, estado e bairro são obrigatórios.' });
+        return;
+      }
+
+      const userIndex = session.db.users.findIndex((u) => u.id === session.user.id);
+      if (userIndex !== -1) {
+        session.db.users[userIndex].name = cleanName;
+        session.db.users[userIndex].email = cleanEmail;
+        session.db.users[userIndex].cep = cleanCep;
+        session.db.users[userIndex].state = cleanState;
+        session.db.users[userIndex].neighborhood = cleanNeighborhood;
+
+        writeDb(session.db);
+        send(res, 200, { user: publicUser(session.db.users[userIndex]) });
+        return;
+      } else {
+        send(res, 404, { message: 'Usuario nao encontrado.' });
+        return;
+      }
     }
 
     if (req.method === 'POST' && url.pathname === '/api/auth/login') {
